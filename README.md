@@ -22,7 +22,7 @@ size.
   than the decision-time curve is rejected and costs nothing, so fills only
   ever happen at or below the decided price, two slots later.
 - **Ladder adds.** While a held coin keeps printing near its peak, add the
-  per-batch size cap (1% of real reserve) every few slots, up to a 2 SOL
+  per-batch size cap (1% of real reserve) every few slots, up to a 3 SOL
   exposure ceiling per coin. Size follows proven reserve, not hope.
 - **Fast mechanical exits.** Sell the whole position at +15% over average
   cost, on an 8% fall from peak or average cost, after a 200-slot stall with
@@ -32,10 +32,12 @@ size.
   entry clear of the guardrail (round trips on at least 20 distinct mints)
   even in a quiet six-hour window, without blocking real entries.
 
-On the published dev window the bot grades at about +1.13 SOL net PnL with
-the guardrails met and a max drawdown under 2% (house hold-cash baseline:
-0 SOL). The final window is fresh chain data, so that number is a sanity
-check, not a promise.
+On the published dev window the bot grades at about +1.54 SOL net PnL with
+the guardrails met and a max drawdown of about 2% (house hold-cash
+baseline: 0 SOL). Block-surrogate stress copies of that window mostly lose
+a few tenths of a SOL, so the dev number leans on its particular coins; the
+final window is fresh chain data, and the dev grade is a sanity check, not
+a promise.
 
 ## Running
 
