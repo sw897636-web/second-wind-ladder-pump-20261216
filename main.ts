@@ -6,17 +6,22 @@
 // price still printing at its high is being carried by committed flow rather
 // than by tourists. Those are the only coins this bot buys in size.
 //
-// Three mechanics do the work:
-//  1. Zero-slippage buys are free limit orders. A buy that would fill worse
-//     than the decision-time curve is rejected and costs nothing, so the bot
-//     only ever fills at or below the price it decided on, two slots later.
+// Three mechanics do the work, tuned for a fresh window rather than for
+// squeezing the dev window's particular coins:
+//  1. Near-zero-slippage buys are almost free limit orders. A buy may fill
+//     at most 50 bps worse than the decision-time curve two slots later;
+//     anything worse is rejected and costs nothing. The small tolerance
+//     keeps fills on coins still moving up instead of only catching the
+//     ones that already stalled, without chasing a runaway price.
 //  2. Ladder adds: while a held coin keeps printing near its peak, add the
-//     per-batch size cap (1% of real reserve) every few slots, up to a fixed
-//     exposure ceiling per coin. Size follows proven reserve, not hope.
-//  3. Fast, mechanical exits: take the whole position off at +15% over
-//     average cost, or on an 8% fall from the peak / average cost, or when
+//     per-batch size cap (1% of real reserve) every few slots, up to a
+//     modest 1.2 SOL exposure ceiling per coin. Size follows proven
+//     reserve, not hope, and no single coin can dominate the result.
+//  3. Fast, mechanical exits: take the whole position off at +8% over
+//     average cost, or on a 5% fall from the peak / average cost, or when
 //     the coin stalls (no new peak for 200 slots) or ages out. In this
-//     market the round trip back down is usually faster than the way up.
+//     market the round trip back down is usually faster than the way up,
+//     so banking a modest gain beats waiting for a large one.
 //
 // A tiny probe sleeve buys 0.012 SOL of active coins and sells them again a
 // few slots later, purely so the entry always clears the guardrail of round
@@ -34,19 +39,20 @@ const SOL = 1_000_000_000;
 const MIN_RQ = 20 * SOL;
 const MAX_RQ = 65 * SOL;
 const MIN_BUYERS = 5;
-const MAX_BUYERS = 30;
+const MAX_BUYERS = 50;
 const MAX_SELL_RATIO = 0.1;
 const ENTRY_NEAR_PEAK = 0.99;
 const MIN_FLOW_SOL = 1;
 const FLOW_WINDOW = 100;
 const MAX_AGE = 1200;
-const ENTRY_CAP_SOL = 0.6;
-const MAX_EXPOSURE_SOL = 3.0;
+const ENTRY_CAP_SOL = 0.3;
+const MAX_EXPOSURE_SOL = 1.2;
 const ADD_EVERY = 5;
 const ADD_NEAR_PEAK = 0.97;
-const TAKE_PROFIT = 1.15;
-const TRAIL = 0.92;
-const STOP = 0.92;
+const TAKE_PROFIT = 1.08;
+const TRAIL = 0.95;
+const STOP = 0.95;
+const BUY_SLIPPAGE_BPS = 50;
 const STALL_SLOTS = 200;
 const MAX_HOLD = 1000;
 const COOLDOWN = 100;
@@ -211,7 +217,7 @@ function decide(state: BotState, batch: Batch): OrderInput[] {
       const cashRoom = Number(state.freeCashLamports()) * 0.25;
       const amount = Math.floor(Math.min(cap, room, cashRoom));
       if (amount >= 10_000_000) {
-        orders.push({ side: 'buy', mint, quote_lamports: amount, max_slippage_bps: 0, client_id: nextId('a') });
+        orders.push({ side: 'buy', mint, quote_lamports: amount, max_slippage_bps: BUY_SLIPPAGE_BPS, client_id: nextId('a') });
         info.lastBuySlot = slot;
       }
     }
@@ -247,7 +253,7 @@ function decide(state: BotState, batch: Batch): OrderInput[] {
         Math.min(cap, Number(state.freeCashLamports()) * 0.4, ENTRY_CAP_SOL * SOL),
       );
       if (amount < 10_000_000) continue;
-      orders.push({ side: 'buy', mint, quote_lamports: amount, max_slippage_bps: 0, client_id: nextId('b') });
+      orders.push({ side: 'buy', mint, quote_lamports: amount, max_slippage_bps: BUY_SLIPPAGE_BPS, client_id: nextId('b') });
       positions.set(mint, {
         entrySlot: slot,
         peak: priceOf(state, mint),
